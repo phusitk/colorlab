@@ -1,0 +1,922 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Color Lab — ปฏิบัติการระบบสีในคอมพิวเตอร์ (SE371)</title>
+<style>
+  :root{
+    --bg:#12141a; --panel:#1c1f28; --panel2:#232734; --line:#333849;
+    --text:#e8eaf0; --muted:#9aa1b5; --accent:#4f8ef7;
+    --radius:14px;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{
+    font-family:'Segoe UI','Leelawadee UI',Tahoma,sans-serif;
+    background:var(--bg); color:var(--text); min-height:100vh;
+  }
+  header{
+    padding:22px 24px 14px; border-bottom:1px solid var(--line);
+    background:linear-gradient(135deg,#1a1d27 0%,#141721 100%);
+  }
+  header h1{font-size:1.45rem; display:flex; align-items:center; gap:10px;}
+  header h1 .dot{width:14px;height:14px;border-radius:50%;display:inline-block;}
+  header p{color:var(--muted); font-size:.9rem; margin-top:4px;}
+  nav{
+    display:flex; gap:6px; padding:12px 20px; flex-wrap:wrap;
+    border-bottom:1px solid var(--line); background:var(--bg);
+    position:sticky; top:0; z-index:10;
+  }
+  nav button{
+    background:var(--panel); color:var(--muted); border:1px solid var(--line);
+    padding:8px 16px; border-radius:20px; cursor:pointer; font-size:.9rem;
+    font-family:inherit; transition:.15s;
+  }
+  nav button:hover{color:var(--text); border-color:var(--accent);}
+  nav button.active{background:var(--accent); color:#fff; border-color:var(--accent);}
+  main{max-width:1100px; margin:0 auto; padding:24px 20px 60px;}
+  section.tab{display:none;}
+  section.tab.active{display:block; animation:fade .25s;}
+  @keyframes fade{from{opacity:0; transform:translateY(6px);} to{opacity:1;}}
+  .intro{
+    background:var(--panel); border:1px solid var(--line); border-radius:var(--radius);
+    padding:16px 20px; margin-bottom:20px; line-height:1.7; font-size:.95rem;
+  }
+  .intro b{color:var(--accent);}
+  .grid{display:grid; grid-template-columns:1fr 1fr; gap:20px;}
+  @media(max-width:860px){.grid{grid-template-columns:1fr;}}
+  .card{
+    background:var(--panel); border:1px solid var(--line); border-radius:var(--radius);
+    padding:18px 20px;
+  }
+  .card h3{font-size:1rem; margin-bottom:14px; color:var(--text);}
+  .card h3 small{color:var(--muted); font-weight:normal;}
+  canvas{display:block; max-width:100%; border-radius:10px;}
+  .slider-row{display:flex; align-items:center; gap:12px; margin-bottom:14px;}
+  .slider-row label{width:150px; font-size:.9rem; flex-shrink:0;}
+  .slider-row input[type=range]{flex:1; accent-color:var(--accent); height:22px;}
+  .slider-row .val{
+    width:62px; text-align:right; font-family:Consolas,monospace; font-size:.95rem;
+    background:var(--panel2); border-radius:6px; padding:3px 8px; flex-shrink:0;
+  }
+  .swatch{
+    height:90px; border-radius:10px; border:1px solid var(--line);
+    display:flex; align-items:flex-end; justify-content:space-between;
+    padding:10px 14px; font-family:Consolas,monospace; font-size:.95rem;
+    margin-bottom:16px;
+  }
+  .swatch span{background:rgba(0,0,0,.45); color:#fff; padding:2px 10px; border-radius:6px;}
+  .codes{display:flex; flex-wrap:wrap; gap:8px; margin-top:10px;}
+  .codes div{
+    background:var(--panel2); border:1px solid var(--line); border-radius:8px;
+    padding:6px 12px; font-family:Consolas,monospace; font-size:.85rem;
+  }
+  .codes div b{color:var(--accent); font-family:inherit;}
+  .note{color:var(--muted); font-size:.85rem; margin-top:12px; line-height:1.6;}
+  .btn{
+    background:var(--accent); color:#fff; border:none; padding:9px 20px;
+    border-radius:8px; cursor:pointer; font-family:inherit; font-size:.95rem;
+  }
+  .btn:hover{filter:brightness(1.12);}
+  .btn.ghost{background:var(--panel2); border:1px solid var(--line); color:var(--text);}
+  .chips{display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;}
+  .chips button{
+    background:var(--panel2); border:1px solid var(--line); color:var(--muted);
+    padding:6px 14px; border-radius:16px; cursor:pointer; font-family:inherit; font-size:.85rem;
+  }
+  .chips button.active{background:var(--accent); color:#fff; border-color:var(--accent);}
+  .palette{display:flex; gap:0; border-radius:10px; overflow:hidden; height:80px; margin:14px 0; border:1px solid var(--line);}
+  .palette div{flex:1; display:flex; align-items:flex-end; justify-content:center; padding-bottom:6px;
+    font-family:Consolas,monospace; font-size:.7rem; color:#fff; text-shadow:0 1px 3px rgba(0,0,0,.8);}
+  .mockup{border-radius:10px; overflow:hidden; border:1px solid var(--line);}
+  .mockup .mk-head{padding:14px 18px; font-weight:bold;}
+  .mockup .mk-body{padding:16px 18px; font-size:.85rem; line-height:1.6;}
+  .mockup .mk-btn{display:inline-block; margin-top:10px; padding:7px 18px; border-radius:6px; font-size:.85rem;}
+  table.cmp{width:100%; border-collapse:collapse; font-size:.88rem; margin-top:8px;}
+  table.cmp th, table.cmp td{border:1px solid var(--line); padding:8px 10px; text-align:left;}
+  table.cmp th{background:var(--panel2);}
+  .score-box{
+    font-size:2rem; font-weight:bold; text-align:center; padding:14px;
+    border-radius:10px; background:var(--panel2); margin-top:14px; display:none;
+  }
+  .big-pick{width:100%; height:60px; border:none; border-radius:10px; cursor:pointer; background:none;}
+  input[type=color]{padding:0;}
+  footer{max-width:1100px; margin:0 auto; padding:0 20px 30px; color:var(--muted); font-size:.8rem;}
+</style>
+</head>
+<body>
+
+<header>
+  <h1><span class="dot" style="background:#f66"></span><span class="dot" style="background:#6d6"></span><span class="dot" style="background:#68f"></span> Color Lab — ปฏิบัติการระบบสีในคอมพิวเตอร์</h1>
+  <p>SE371 เทคโนโลยีมัลติมีเดีย · ประกอบบทที่ 4 ภาพนิ่ง (Still Image) · สาขาวิชาวิศวกรรมซอฟต์แวร์ มหาวิทยาลัยพายัพ</p>
+</header>
+
+<nav id="nav">
+  <button data-tab="rgb" class="active">1. RGB (Additive)</button>
+  <button data-tab="cmyk">2. CMYK (Subtractive)</button>
+  <button data-tab="hsb">3. HSB</button>
+  <button data-tab="lab">4. LAB</button>
+  <button data-tab="conv">🔄 ตัวแปลงสี</button>
+  <button data-tab="bit">💾 Bit Depth &amp; Dithering</button>
+  <button data-tab="scheme">🎨 โครงร่างสี</button>
+  <button data-tab="game">🏆 ฝึกปฏิบัติ</button>
+</nav>
+
+<main>
+
+<!-- ============ RGB ============ -->
+<section class="tab active" id="tab-rgb">
+  <div class="intro">
+    <b>ระบบสีแบบบวก (Additive Color)</b> ใช้แม่สีของ<b>แสง</b> คือ แดง (Red) เขียว (Green) น้ำเงิน (Blue)
+    ใช้กับการแสดงผลบน<b>จอภาพคอมพิวเตอร์</b> · ถ้าไม่มีแสงเลย → <b>สีดำ</b> · ถ้าแสงทุกสีเต็มที่พร้อมกัน → <b>สีขาว</b><br>
+    ทดลอง: ลากแถบเลื่อนด้านขวา แล้วสังเกตวงแสงทั้งสามที่ซ้อนทับกันด้านซ้าย
+  </div>
+  <div class="grid">
+    <div class="card">
+      <h3>การผสมแสงสี <small>(ฉากหลังสีดำ = ไม่มีแสง)</small></h3>
+      <canvas id="cvAdd" width="420" height="360"></canvas>
+      <p class="note">สังเกต: แดง+เขียว = เหลือง · เขียว+น้ำเงิน = ฟ้า (Cyan) · แดง+น้ำเงิน = ม่วงแดง (Magenta) · ครบสามสี = ขาว</p>
+    </div>
+    <div class="card">
+      <h3>ปรับค่าความเข้มของแสงแต่ละสี (0–255)</h3>
+      <div class="slider-row"><label style="color:#ff7070">Red (แดง)</label><input type="range" id="rR" min="0" max="255" value="255"><span class="val" id="rRv">255</span></div>
+      <div class="slider-row"><label style="color:#70e070">Green (เขียว)</label><input type="range" id="rG" min="0" max="255" value="255"><span class="val" id="rGv">255</span></div>
+      <div class="slider-row"><label style="color:#79a5ff">Blue (น้ำเงิน)</label><input type="range" id="rB" min="0" max="255" value="255"><span class="val" id="rBv">255</span></div>
+      <div class="swatch" id="rgbSwatch"><span id="rgbHex">#FFFFFF</span><span id="rgbTxt">rgb(255,255,255)</span></div>
+      <div class="codes">
+        <div><b>เลขฐานสอง (24 bit):</b> <span id="rgbBin"></span></div>
+      </div>
+      <div class="chips" style="margin-top:14px">
+        <button onclick="setRGB(0,0,0)">ดำ</button>
+        <button onclick="setRGB(255,255,255)">ขาว</button>
+        <button onclick="setRGB(255,0,0)">แดง</button>
+        <button onclick="setRGB(255,255,0)">เหลือง</button>
+        <button onclick="setRGB(0,255,255)">Cyan</button>
+        <button onclick="setRGB(255,0,255)">Magenta</button>
+        <button onclick="setRGB(128,128,128)">เทากลาง</button>
+      </div>
+      <p class="note">แต่ละช่องสีใช้ 8 บิต (0–255) รวม 3 ช่อง = 24 บิต จึงแสดงได้ 2²⁴ = 16,777,216 สี (True Color)</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ CMYK ============ -->
+<section class="tab" id="tab-cmyk">
+  <div class="intro">
+    <b>ระบบสีแบบลบ (Subtractive Color)</b> ตรงข้ามกับ Additive — ใช้กับ<b>งานพิมพ์</b> (หมึกพิมพ์บนกระดาษ)
+    แม่สีคือ ฟ้า (Cyan) ม่วงแดง (Magenta) เหลือง (Yellow) และดำ (Key/Black)<br>
+    ไม่พิมพ์หมึกเลย → <b>สีขาว</b> (สีกระดาษ) · พิมพ์หมึกทุกสีทับกัน → <b>สีดำ</b>
+  </div>
+  <div class="grid">
+    <div class="card">
+      <h3>การผสมหมึกพิมพ์ <small>(ฉากหลังสีขาว = กระดาษ)</small></h3>
+      <canvas id="cvSub" width="420" height="360"></canvas>
+      <p class="note">สังเกต: Cyan+Magenta = น้ำเงิน · Magenta+Yellow = แดง · Cyan+Yellow = เขียว · ครบสามสี = ดำ (ในทางปฏิบัติจะได้ดำอมเทา จึงต้องเพิ่มหมึกดำ K แยกต่างหาก)</p>
+    </div>
+    <div class="card">
+      <h3>ปรับปริมาณหมึกแต่ละสี (0–100%)</h3>
+      <div class="slider-row"><label style="color:#4dd6e8">Cyan (ฟ้า)</label><input type="range" id="cC" min="0" max="100" value="0"><span class="val" id="cCv">0%</span></div>
+      <div class="slider-row"><label style="color:#f06fd0">Magenta (ม่วงแดง)</label><input type="range" id="cM" min="0" max="100" value="0"><span class="val" id="cMv">0%</span></div>
+      <div class="slider-row"><label style="color:#f0e060">Yellow (เหลือง)</label><input type="range" id="cY" min="0" max="100" value="0"><span class="val" id="cYv">0%</span></div>
+      <div class="slider-row"><label style="color:#aaa">Key (ดำ)</label><input type="range" id="cK" min="0" max="100" value="0"><span class="val" id="cKv">0%</span></div>
+      <div class="swatch" id="cmykSwatch"><span id="cmykTxt">C0 M0 Y0 K0</span><span id="cmykRgb"></span></div>
+      <div class="chips">
+        <button onclick="setCMYK(0,0,0,0)">กระดาษเปล่า</button>
+        <button onclick="setCMYK(100,100,100,0)">CMY เต็ม</button>
+        <button onclick="setCMYK(0,0,0,100)">หมึกดำ K</button>
+        <button onclick="setCMYK(0,100,100,0)">แดง</button>
+        <button onclick="setCMYK(100,0,100,0)">เขียว</button>
+        <button onclick="setCMYK(100,100,0,0)">น้ำเงิน</button>
+      </div>
+      <p class="note">หมึกทำหน้าที่ "ดูดกลืน" (ลบ) แสงบางสีออก — Cyan ดูดกลืนแสงแดง, Magenta ดูดกลืนแสงเขียว, Yellow ดูดกลืนแสงน้ำเงิน แสงที่สะท้อนกลับเข้าตาคือสีที่เรามองเห็น</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ HSB ============ -->
+<section class="tab" id="tab-hsb">
+  <div class="intro">
+    <b>ระบบสี HSB (Hue, Saturation, Brightness)</b> อธิบายสีตามหลัก<b>การมองเห็นของมนุษย์</b> —
+    <b>Hue</b> = เนื้อสี (ตำแหน่งบนวงล้อสี 0–360°) · <b>Saturation</b> = ความอิ่มตัว/ความบริสุทธิ์ของสี (S ต่ำ = สีจาง ซีดลง) ·
+    <b>Brightness</b> = ความสว่าง (B ต่ำ = มืดลงจนเป็นสีดำ)
+  </div>
+  <div class="grid">
+    <div class="card">
+      <h3>วงล้อสี (Hue) — คลิกบนวงล้อเพื่อเลือกเนื้อสี</h3>
+      <canvas id="cvHue" width="360" height="360" style="margin:0 auto; cursor:crosshair;"></canvas>
+    </div>
+    <div class="card">
+      <h3>ปรับค่า H · S · B</h3>
+      <div class="slider-row"><label>Hue (เนื้อสี)</label><input type="range" id="hH" min="0" max="360" value="200"><span class="val" id="hHv">200°</span></div>
+      <div class="slider-row"><label>Saturation (อิ่มตัว)</label><input type="range" id="hS" min="0" max="100" value="80"><span class="val" id="hSv">80%</span></div>
+      <div class="slider-row"><label>Brightness (สว่าง)</label><input type="range" id="hB" min="0" max="100" value="90"><span class="val" id="hBv">90%</span></div>
+      <div class="swatch" id="hsbSwatch"><span id="hsbTxt"></span><span id="hsbRgb"></span></div>
+      <h3 style="margin-top:16px">ทดลองสังเกต</h3>
+      <div class="chips">
+        <button onclick="setHSB(0,100,100)">สีแดงบริสุทธิ์</button>
+        <button onclick="setHSB(0,30,100)">ลด S → ชมพูจาง</button>
+        <button onclick="setHSB(0,100,40)">ลด B → แดงเข้ม</button>
+        <button onclick="setHSB(120,100,100)">เขียว H=120°</button>
+        <button onclick="setHSB(240,100,100)">น้ำเงิน H=240°</button>
+      </div>
+      <p class="note">โปรแกรมตกแต่งภาพ เช่น Photoshop ใช้ HSB ในหน้าต่างเลือกสี เพราะตรงกับวิธีที่คนนึกถึงสี ("อยากได้ส้มอ่อนๆ สว่างๆ") มากกว่าการนึกเป็นตัวเลข R G B</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ LAB ============ -->
+<section class="tab" id="tab-lab">
+  <div class="intro">
+    <b>ระบบสี LAB (CIELAB)</b> กำหนดโดย <b>CIE</b> (Commission Internationale de l'Éclairage) เป็นมาตรฐานกลางของการวัดสี
+    ครอบคลุมสีทั้งโหมด RGB และ CMYK ใช้ได้กับจอภาพ เครื่องพิมพ์ สแกนเนอร์ —
+    <b>L</b> = ความสว่าง (0 ดำ → 100 ขาว) · <b>a</b> = แกนเขียว(−) ↔ แดง(+) · <b>b</b> = แกนน้ำเงิน(−) ↔ เหลือง(+)
+  </div>
+  <div class="grid">
+    <div class="card">
+      <h3>ปรับค่า L · a · b</h3>
+      <div class="slider-row"><label>L (Luminance)</label><input type="range" id="lL" min="0" max="100" value="60"><span class="val" id="lLv">60</span></div>
+      <div class="slider-row"><label>a (เขียว ↔ แดง)</label><input type="range" id="lA" min="-128" max="127" value="40"><span class="val" id="lAv">40</span></div>
+      <div class="slider-row"><label>b (น้ำเงิน ↔ เหลือง)</label><input type="range" id="lB" min="-128" max="127" value="20"><span class="val" id="lBv">20</span></div>
+      <div class="swatch" id="labSwatch"><span id="labTxt"></span><span id="labRgb"></span></div>
+      <p class="note" id="labGamut"></p>
+      <div class="chips">
+        <button onclick="setLAB(50,0,0)">เทากลาง (a=0,b=0)</button>
+        <button onclick="setLAB(60,70,50)">แดง (a+, b+)</button>
+        <button onclick="setLAB(70,-60,60)">เขียว (a−, b+)</button>
+        <button onclick="setLAB(40,20,-70)">น้ำเงิน (b−)</button>
+        <button onclick="setLAB(90,-5,90)">เหลือง (b+)</button>
+      </div>
+    </div>
+    <div class="card">
+      <h3>ภาพตัดขวางของปริภูมิสี LAB ที่ค่า L ปัจจุบัน</h3>
+      <canvas id="cvLab" width="400" height="400"></canvas>
+      <p class="note">แนวนอน = แกน a (เขียว→แดง) · แนวตั้ง = แกน b (เหลือง→น้ำเงิน) · บริเวณสีเทาลาย = สีที่อยู่นอกขอบเขต (out of gamut) ที่จอ RGB แสดงไม่ได้ — จุดขาวคือค่าที่เลือกอยู่</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ Converter ============ -->
+<section class="tab" id="tab-conv">
+  <div class="intro">
+    <b>ตัวแปลงสีข้ามระบบ</b> — เลือกสี 1 สี แล้วดูว่าสีเดียวกันเขียนแทนอย่างไรในแต่ละระบบ
+    ช่วยให้เห็นว่าทั้ง 4 ระบบคือ "ภาษา" ที่ต่างกันสำหรับอธิบายสีเดียวกัน
+  </div>
+  <div class="grid">
+    <div class="card">
+      <h3>เลือกสี (คลิกที่แถบสี หรือสุ่ม)</h3>
+      <input type="color" id="convPick" class="big-pick" value="#e8642c">
+      <div style="margin-top:12px; display:flex; gap:10px;">
+        <button class="btn ghost" onclick="randomConv()">🎲 สุ่มสี</button>
+      </div>
+      <div class="swatch" id="convSwatch" style="margin-top:14px; height:120px;"></div>
+    </div>
+    <div class="card">
+      <h3>ค่าสีในแต่ละระบบ</h3>
+      <table class="cmp">
+        <tr><th style="width:130px">ระบบ</th><th>ค่า</th><th style="width:140px">ใช้กับ</th></tr>
+        <tr><td><b>RGB</b></td><td id="cvR" style="font-family:Consolas,monospace"></td><td>จอภาพ</td></tr>
+        <tr><td><b>HEX</b></td><td id="cvHex" style="font-family:Consolas,monospace"></td><td>เว็บ / CSS</td></tr>
+        <tr><td><b>CMYK</b></td><td id="cvC" style="font-family:Consolas,monospace"></td><td>งานพิมพ์</td></tr>
+        <tr><td><b>HSB</b></td><td id="cvH" style="font-family:Consolas,monospace"></td><td>โปรแกรมตกแต่งภาพ</td></tr>
+        <tr><td><b>LAB</b></td><td id="cvL" style="font-family:Consolas,monospace"></td><td>มาตรฐานกลาง CIE</td></tr>
+      </table>
+      <p class="note">ลองสังเกต: สีสว่างจ้าบนจอ (เช่นเขียวสด #00FF00) เมื่อแปลงเป็น CMYK เพื่อพิมพ์ ค่าที่ได้จะเป็นเพียงค่าประมาณ เพราะหมึกพิมพ์แสดงสีได้แคบกว่าจอภาพ (ขอบเขตสี / gamut ต่างกัน)</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ Bit depth ============ -->
+<section class="tab" id="tab-bit">
+  <div class="intro">
+    <b>ความลึกของบิต (Bit Depth / Color Depth)</b> คือจำนวนบิตที่ใช้เก็บข้อมูลสีของแต่ละพิกเซล ยิ่งบิตมาก ยิ่งแสดงสีได้มาก —
+    24 bit = 16,777,216 สี · 16 bit = 65,536 สี · 8 bit = 256 สี · 1 bit = 2 สี<br>
+    และเมื่อสีไม่พอ สามารถใช้เทคนิค <b>Dithering</b> (การรวมจุดสี) หลอกตาให้เห็นเหมือนมีสีมากกว่าที่แสดงได้จริง
+  </div>
+  <div class="card">
+    <h3>ทดลองลดจำนวนบิตของภาพเดียวกัน</h3>
+    <div class="chips" id="bitChips">
+      <button data-bits="24" class="active">24 bit (16.7 ล้านสี)</button>
+      <button data-bits="16">16 bit (65,536 สี)</button>
+      <button data-bits="8">8 bit (256 สี)</button>
+      <button data-bits="3">3 bit (8 สี)</button>
+      <button data-bits="1">1 bit (2 สี ขาว-ดำ)</button>
+    </div>
+    <label style="font-size:.9rem; display:flex; align-items:center; gap:8px; margin-bottom:12px;">
+      <input type="checkbox" id="ditherChk" style="accent-color:var(--accent); width:16px; height:16px;">
+      เปิดใช้ Dithering (Floyd–Steinberg) — สังเกตว่าแถบสี (color banding) หายไป
+    </label>
+    <canvas id="cvBit" width="840" height="240" style="width:100%; border:1px solid var(--line);"></canvas>
+    <p class="note" id="bitInfo"></p>
+    <p class="note">โจทย์ชวนคิด: ภาพขนาด 800×600 พิกเซล ที่ 24 bit ใช้พื้นที่เก็บข้อมูลดิบ = 800 × 600 × 3 ไบต์ = 1,440,000 ไบต์ (≈1.44 MB) — นี่คือเหตุผลที่ต้องมี<b>การบีบอัดไฟล์ภาพ</b> (JPEG, PNG, WebP)</p>
+  </div>
+</section>
+
+<!-- ============ Schemes ============ -->
+<section class="tab" id="tab-scheme">
+  <div class="intro">
+    <b>โครงร่างสีที่ใช้ในงานมัลติมีเดีย (Color Schemes)</b> — การเลือกกลุ่มสีจากวงล้อสีอย่างมีหลักการ
+    เพื่อให้งานออกแบบสวยงามและส่งผลต่ออารมณ์ผู้ชม · เลือกสีหลักด้วยแถบ Hue แล้วเลือกโครงร่างสีเพื่อดูผลลัพธ์
+  </div>
+  <div class="grid">
+    <div class="card">
+      <h3>เลือกสีหลักและโครงร่างสี</h3>
+      <div class="slider-row"><label>สีหลัก (Hue)</label><input type="range" id="scHue" min="0" max="360" value="210"><span class="val" id="scHueV">210°</span></div>
+      <div class="chips" id="schemeChips">
+        <button data-s="mono" class="active">โทนสีเดียว (Monochromatic)</button>
+        <button data-s="analogous">สีข้างเคียง (Analogous)</button>
+        <button data-s="dyads">คู่ตรงข้าม (Dyads)</button>
+        <button data-s="triads">สามเหลี่ยม (Triads)</button>
+        <button data-s="tetrads">สี่เหลี่ยม (Tetrads)</button>
+      </div>
+      <canvas id="cvWheel" width="340" height="340" style="margin:10px auto;"></canvas>
+      <p class="note" id="schemeDesc"></p>
+    </div>
+    <div class="card">
+      <h3>ชุดสีที่ได้ และตัวอย่างการนำไปใช้</h3>
+      <div class="palette" id="palette"></div>
+      <div class="mockup" id="mockup">
+        <div class="mk-head" id="mkHead">เว็บไซต์ตัวอย่าง</div>
+        <div class="mk-body" id="mkBody">
+          ตัวอย่างการนำชุดสีไปใช้ออกแบบหน้าเว็บ โปสเตอร์ หรือสื่อมัลติมีเดีย
+          สังเกตความรู้สึกที่เปลี่ยนไปเมื่อเปลี่ยนโครงร่างสี
+          <br><span class="mk-btn" id="mkBtn">ปุ่มกด (สีเน้น)</span>
+        </div>
+      </div>
+      <p class="note" id="toneNote"></p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ Game ============ -->
+<section class="tab" id="tab-game">
+  <div class="intro">
+    <b>ฝึกปฏิบัติ: ผสมสีให้ตรงเป้าหมาย</b> — ระบบจะสุ่ม "สีเป้าหมาย" ให้
+    นักศึกษาต้องปรับแถบเลื่อน R G B ให้ได้สีที่ใกล้เคียงที่สุด แล้วกดตรวจคำตอบ
+    (ฝึกความเข้าใจว่าสีที่เห็นประกอบจากแสงสามสีอย่างไร)
+  </div>
+  <div class="grid">
+    <div class="card">
+      <h3>สีเป้าหมาย vs สีของคุณ</h3>
+      <div style="display:flex; gap:12px;">
+        <div style="flex:1">
+          <div class="swatch" id="gTarget" style="height:130px;"><span>เป้าหมาย</span></div>
+        </div>
+        <div style="flex:1">
+          <div class="swatch" id="gYours" style="height:130px;"><span>ของคุณ</span></div>
+        </div>
+      </div>
+      <div class="score-box" id="gScore"></div>
+      <div style="display:flex; gap:10px; margin-top:14px;">
+        <button class="btn" onclick="checkGame()">✓ ตรวจคำตอบ</button>
+        <button class="btn ghost" onclick="newGame()">🎲 สุ่มโจทย์ใหม่</button>
+      </div>
+      <p class="note">เกณฑ์: ≥95% ยอดเยี่ยม · ≥85% ดีมาก · ≥70% พอใช้ · ต่ำกว่านั้นลองใหม่อีกครั้ง</p>
+    </div>
+    <div class="card">
+      <h3>ปรับสีของคุณ</h3>
+      <div class="slider-row"><label style="color:#ff7070">Red</label><input type="range" id="gR" min="0" max="255" value="128"><span class="val" id="gRv">128</span></div>
+      <div class="slider-row"><label style="color:#70e070">Green</label><input type="range" id="gG" min="0" max="255" value="128"><span class="val" id="gGv">128</span></div>
+      <div class="slider-row"><label style="color:#79a5ff">Blue</label><input type="range" id="gB" min="0" max="255" value="128"><span class="val" id="gBv">128</span></div>
+      <p class="note">คำใบ้:<br>
+      • สีออกเหลือง/ส้ม → เพิ่ม R และ G, ลด B<br>
+      • สีออกฟ้า/เขียวน้ำทะเล → เพิ่ม G และ B, ลด R<br>
+      • สีอ่อน/พาสเทล → ทุกช่องมีค่าสูง · สีเข้ม → ทุกช่องมีค่าต่ำ<br>
+      • สีเทา → ทั้งสามช่องมีค่าใกล้เคียงกัน</p>
+      <div id="gHistory" class="note"></div>
+    </div>
+  </div>
+</section>
+
+</main>
+<footer>Color Lab · เครื่องมือประกอบการสอนวิชา SE371 เทคโนโลยีมัลติมีเดีย · อ.ภูษิต กอนสุรินทร์ มหาวิทยาลัยพายัพ</footer>
+
+<script>
+"use strict";
+/* ---------- utilities: color conversions ---------- */
+const clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
+const hex2=n=>n.toString(16).padStart(2,'0').toUpperCase();
+const rgbHex=(r,g,b)=>'#'+hex2(r)+hex2(g)+hex2(b);
+
+function hsv2rgb(h,s,v){ // h 0-360, s,v 0-1
+  h=((h%360)+360)%360;
+  const c=v*s, x=c*(1-Math.abs((h/60)%2-1)), m=v-c;
+  let r,g,b;
+  if(h<60){r=c;g=x;b=0;}else if(h<120){r=x;g=c;b=0;}
+  else if(h<180){r=0;g=c;b=x;}else if(h<240){r=0;g=x;b=c;}
+  else if(h<300){r=x;g=0;b=c;}else{r=c;g=0;b=x;}
+  return [Math.round((r+m)*255),Math.round((g+m)*255),Math.round((b+m)*255)];
+}
+function rgb2hsv(r,g,b){
+  r/=255;g/=255;b/=255;
+  const mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;
+  let h=0;
+  if(d!==0){
+    if(mx===r)h=60*(((g-b)/d)%6);
+    else if(mx===g)h=60*((b-r)/d+2);
+    else h=60*((r-g)/d+4);
+  }
+  h=((h%360)+360)%360;
+  return [h, mx===0?0:d/mx, mx];
+}
+function rgb2cmyk(r,g,b){
+  r/=255;g/=255;b/=255;
+  const k=1-Math.max(r,g,b);
+  if(k>=1)return [0,0,0,1];
+  return [(1-r-k)/(1-k),(1-g-k)/(1-k),(1-b-k)/(1-k),k];
+}
+function cmyk2rgb(c,m,y,k){
+  return [Math.round(255*(1-c)*(1-k)),Math.round(255*(1-m)*(1-k)),Math.round(255*(1-y)*(1-k))];
+}
+/* LAB <-> sRGB (D65) */
+function lab2rgb(L,a,b){
+  let y=(L+16)/116, x=a/500+y, z=y-b/200;
+  const f=t=>{const t3=t*t*t; return t3>0.008856?t3:(t-16/116)/7.787;};
+  x=0.95047*f(x); y=1.0*f(y); z=1.08883*f(z);
+  let r= x* 3.2406 + y*-1.5372 + z*-0.4986;
+  let g= x*-0.9689 + y* 1.8758 + z* 0.0415;
+  let bb=x* 0.0557 + y*-0.2040 + z* 1.0570;
+  const gam=u=>u>0.0031308?1.055*Math.pow(u,1/2.4)-0.055:12.92*u;
+  r=gam(r); g=gam(g); bb=gam(bb);
+  const out=[r,g,bb].map(v=>Math.round(clamp(v,0,1)*255));
+  const inGamut = r>=-0.002&&r<=1.002&&g>=-0.002&&g<=1.002&&bb>=-0.002&&bb<=1.002;
+  return {rgb:out, inGamut};
+}
+function rgb2lab(r,g,b){
+  const inv=u=>{u/=255; return u>0.04045?Math.pow((u+0.055)/1.055,2.4):u/12.92;};
+  r=inv(r); g=inv(g); b=inv(b);
+  let x=(r*0.4124+g*0.3576+b*0.1805)/0.95047;
+  let y=(r*0.2126+g*0.7152+b*0.0722)/1.0;
+  let z=(r*0.0193+g*0.1192+b*0.9505)/1.08883;
+  const f=t=>t>0.008856?Math.cbrt(t):7.787*t+16/116;
+  x=f(x); y=f(y); z=f(z);
+  return [116*y-16, 500*(x-y), 200*(y-z)];
+}
+
+/* ---------- tabs ---------- */
+document.getElementById('nav').addEventListener('click',e=>{
+  const btn=e.target.closest('button'); if(!btn)return;
+  document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('active',b===btn));
+  document.querySelectorAll('section.tab').forEach(s=>s.classList.toggle('active',s.id==='tab-'+btn.dataset.tab));
+});
+
+/* ---------- RGB tab ---------- */
+const rR=document.getElementById('rR'), rG=document.getElementById('rG'), rB=document.getElementById('rB');
+function setRGB(r,g,b){rR.value=r;rG.value=g;rB.value=b;drawRGB();}
+function drawRGB(){
+  const r=+rR.value,g=+rG.value,b=+rB.value;
+  document.getElementById('rRv').textContent=r;
+  document.getElementById('rGv').textContent=g;
+  document.getElementById('rBv').textContent=b;
+  const sw=document.getElementById('rgbSwatch');
+  sw.style.background=`rgb(${r},${g},${b})`;
+  document.getElementById('rgbHex').textContent=rgbHex(r,g,b);
+  document.getElementById('rgbTxt').textContent=`rgb(${r},${g},${b})`;
+  document.getElementById('rgbBin').textContent=
+    r.toString(2).padStart(8,'0')+' '+g.toString(2).padStart(8,'0')+' '+b.toString(2).padStart(8,'0');
+  // additive canvas
+  const cv=document.getElementById('cvAdd'), ctx=cv.getContext('2d');
+  ctx.globalCompositeOperation='source-over';
+  ctx.fillStyle='#000'; ctx.fillRect(0,0,cv.width,cv.height);
+  ctx.globalCompositeOperation='lighter';
+  const cx=cv.width/2, cy=cv.height/2+14, R=95, d=58;
+  const circles=[
+    {col:`rgb(${r},0,0)`, x:cx, y:cy-d},
+    {col:`rgb(0,${g},0)`, x:cx-d*0.87, y:cy+d*0.5},
+    {col:`rgb(0,0,${b})`, x:cx+d*0.87, y:cy+d*0.5},
+  ];
+  for(const c of circles){
+    ctx.fillStyle=c.col;
+    ctx.beginPath(); ctx.arc(c.x,c.y,R,0,7); ctx.fill();
+  }
+  ctx.globalCompositeOperation='source-over';
+  ctx.fillStyle='#888'; ctx.font='13px Segoe UI';
+  ctx.textAlign='center';
+  ctx.fillText('R='+r, cx, cy-d-R-8);
+  ctx.fillText('G='+g, cx-d*0.87-R*0.5, cy+d*0.5+R+18);
+  ctx.fillText('B='+b, cx+d*0.87+R*0.5, cy+d*0.5+R+18);
+}
+[rR,rG,rB].forEach(el=>el.addEventListener('input',drawRGB));
+
+/* ---------- CMYK tab ---------- */
+const cC=document.getElementById('cC'), cM=document.getElementById('cM'),
+      cY=document.getElementById('cY'), cK=document.getElementById('cK');
+function setCMYK(c,m,y,k){cC.value=c;cM.value=m;cY.value=y;cK.value=k;drawCMYK();}
+function drawCMYK(){
+  const c=+cC.value,m=+cM.value,y=+cY.value,k=+cK.value;
+  document.getElementById('cCv').textContent=c+'%';
+  document.getElementById('cMv').textContent=m+'%';
+  document.getElementById('cYv').textContent=y+'%';
+  document.getElementById('cKv').textContent=k+'%';
+  const [r,g,b]=cmyk2rgb(c/100,m/100,y/100,k/100);
+  const sw=document.getElementById('cmykSwatch');
+  sw.style.background=`rgb(${r},${g},${b})`;
+  document.getElementById('cmykTxt').textContent=`C${c} M${m} Y${y} K${k}`;
+  document.getElementById('cmykRgb').textContent=`≈ rgb(${r},${g},${b})`;
+  // subtractive canvas
+  const cv=document.getElementById('cvSub'), ctx=cv.getContext('2d');
+  ctx.globalCompositeOperation='source-over';
+  ctx.fillStyle='#fff'; ctx.fillRect(0,0,cv.width,cv.height);
+  ctx.globalCompositeOperation='multiply';
+  const cx=cv.width/2, cy=cv.height/2+14, R=95, d=58;
+  const circles=[
+    {col:`rgb(${Math.round(255*(1-c/100))},255,255)`, x:cx, y:cy-d, name:'C'},
+    {col:`rgb(255,${Math.round(255*(1-m/100))},255)`, x:cx-d*0.87, y:cy+d*0.5, name:'M'},
+    {col:`rgb(255,255,${Math.round(255*(1-y/100))})`, x:cx+d*0.87, y:cy+d*0.5, name:'Y'},
+  ];
+  for(const cc of circles){
+    ctx.fillStyle=cc.col;
+    ctx.beginPath(); ctx.arc(cc.x,cc.y,R,0,7); ctx.fill();
+  }
+  // K ink over everything
+  if(k>0){
+    ctx.fillStyle=`rgb(${255-Math.round(255*k/100)},${255-Math.round(255*k/100)},${255-Math.round(255*k/100)})`;
+    ctx.fillRect(0,0,cv.width,cv.height);
+  }
+  ctx.globalCompositeOperation='source-over';
+  ctx.fillStyle='#555'; ctx.font='13px Segoe UI'; ctx.textAlign='center';
+  ctx.fillText('Cyan '+c+'%', cx, cy-d-R-8);
+  ctx.fillText('Magenta '+m+'%', cx-d*0.87-R*0.5, cy+d*0.5+R+18);
+  ctx.fillText('Yellow '+y+'%', cx+d*0.87+R*0.5, cy+d*0.5+R+18);
+}
+[cC,cM,cY,cK].forEach(el=>el.addEventListener('input',drawCMYK));
+
+/* ---------- HSB tab ---------- */
+const hH=document.getElementById('hH'), hS=document.getElementById('hS'), hB=document.getElementById('hB');
+function setHSB(h,s,b){hH.value=h;hS.value=s;hB.value=b;drawHSB();}
+function drawHueWheel(){
+  const cv=document.getElementById('cvHue'), ctx=cv.getContext('2d');
+  const cx=cv.width/2, cy=cv.height/2, R1=95, R2=155;
+  ctx.clearRect(0,0,cv.width,cv.height);
+  for(let a=0;a<360;a++){
+    const [r,g,b]=hsv2rgb(a,1,1);
+    ctx.beginPath();
+    ctx.strokeStyle=`rgb(${r},${g},${b})`;
+    ctx.lineWidth=R2-R1;
+    const rad=(a-90)*Math.PI/180, rad2=(a-88.6)*Math.PI/180;
+    ctx.arc(cx,cy,(R1+R2)/2,rad,rad2);
+    ctx.stroke();
+  }
+  // marker
+  const h=+hH.value, rad=(h-90)*Math.PI/180;
+  ctx.beginPath();
+  ctx.arc(cx+Math.cos(rad)*(R1+R2)/2, cy+Math.sin(rad)*(R1+R2)/2, 12, 0, 7);
+  ctx.lineWidth=4; ctx.strokeStyle='#fff'; ctx.stroke();
+  // center swatch = current full HSB color
+  const [r,g,b]=hsv2rgb(h,+hS.value/100,+hB.value/100);
+  ctx.beginPath(); ctx.arc(cx,cy,R1-18,0,7);
+  ctx.fillStyle=`rgb(${r},${g},${b})`; ctx.fill();
+  ctx.fillStyle='#888'; ctx.font='13px Segoe UI'; ctx.textAlign='center';
+  ctx.fillText('0°',cx,cy-R2-6); ctx.fillText('90°',cx+R2+16,cy+4);
+  ctx.fillText('180°',cx,cy+R2+16); ctx.fillText('270°',cx-R2-18,cy+4);
+}
+document.getElementById('cvHue').addEventListener('pointerdown',e=>{
+  const cv=e.target, rect=cv.getBoundingClientRect();
+  const x=(e.clientX-rect.left)*cv.width/rect.width - cv.width/2;
+  const y=(e.clientY-rect.top)*cv.height/rect.height - cv.height/2;
+  let ang=Math.atan2(y,x)*180/Math.PI+90;
+  ang=((ang%360)+360)%360;
+  hH.value=Math.round(ang); drawHSB();
+});
+function drawHSB(){
+  const h=+hH.value, s=+hS.value, b=+hB.value;
+  document.getElementById('hHv').textContent=h+'°';
+  document.getElementById('hSv').textContent=s+'%';
+  document.getElementById('hBv').textContent=b+'%';
+  const [r,g,bl]=hsv2rgb(h,s/100,b/100);
+  const sw=document.getElementById('hsbSwatch');
+  sw.style.background=`rgb(${r},${g},${bl})`;
+  document.getElementById('hsbTxt').textContent=`H:${h}° S:${s}% B:${b}%`;
+  document.getElementById('hsbRgb').textContent=`= rgb(${r},${g},${bl})`;
+  drawHueWheel();
+}
+[hH,hS,hB].forEach(el=>el.addEventListener('input',drawHSB));
+
+/* ---------- LAB tab ---------- */
+const lL=document.getElementById('lL'), lA=document.getElementById('lA'), lB2=document.getElementById('lB');
+function setLAB(L,a,b){lL.value=L;lA.value=a;lB2.value=b;drawLAB();}
+let labTimer=null;
+function drawLAB(){
+  const L=+lL.value, a=+lA.value, b=+lB2.value;
+  document.getElementById('lLv').textContent=L;
+  document.getElementById('lAv').textContent=a;
+  document.getElementById('lBv').textContent=b;
+  const {rgb,inGamut}=lab2rgb(L,a,b);
+  const sw=document.getElementById('labSwatch');
+  sw.style.background=`rgb(${rgb[0]},${rgb[1]},${rgb[2]})`;
+  document.getElementById('labTxt').textContent=`L:${L} a:${a} b:${b}`;
+  document.getElementById('labRgb').textContent=`≈ rgb(${rgb.join(',')})`;
+  document.getElementById('labGamut').innerHTML = inGamut
+    ? '✅ สีนี้อยู่ในขอบเขตที่จอ RGB แสดงได้'
+    : '⚠️ สีนี้อยู่<b>นอกขอบเขต (out of gamut)</b> ของจอ RGB — ค่าที่แสดงเป็นสีที่ใกล้เคียงที่สุดเท่านั้น (LAB ครอบคลุมสีกว้างกว่า RGB)';
+  // debounce heavy slice render
+  if(labTimer)cancelAnimationFrame(labTimer);
+  labTimer=requestAnimationFrame(()=>drawLabSlice(L,a,b));
+}
+function drawLabSlice(L,selA,selB){
+  const cv=document.getElementById('cvLab'), ctx=cv.getContext('2d');
+  const W=cv.width,H=cv.height;
+  const img=ctx.createImageData(W,H);
+  const data=img.data;
+  for(let py=0;py<H;py++){
+    const b=127-(py/(H-1))*255; // top=+127 (yellow) bottom=-128 (blue)
+    for(let px=0;px<W;px++){
+      const a=-128+(px/(W-1))*255;
+      const {rgb,inGamut}=lab2rgb(L,a,b);
+      const i=(py*W+px)*4;
+      if(inGamut){
+        data[i]=rgb[0]; data[i+1]=rgb[1]; data[i+2]=rgb[2];
+      }else{
+        const g=((px>>3)+(py>>3))%2 ? 55:70; // checker gray
+        data[i]=g; data[i+1]=g; data[i+2]=g;
+      }
+      data[i+3]=255;
+    }
+  }
+  ctx.putImageData(img,0,0);
+  // axes
+  ctx.strokeStyle='rgba(255,255,255,.35)'; ctx.lineWidth=1;
+  ctx.beginPath();
+  ctx.moveTo(W*(128/255),0); ctx.lineTo(W*(128/255),H);
+  ctx.moveTo(0,H*(127/255)); ctx.lineTo(W,H*(127/255));
+  ctx.stroke();
+  ctx.fillStyle='#fff'; ctx.font='12px Segoe UI';
+  ctx.textAlign='left'; ctx.fillText('−a เขียว',6,H/2-6);
+  ctx.textAlign='right'; ctx.fillText('+a แดง',W-6,H/2-6);
+  ctx.textAlign='center'; ctx.fillText('+b เหลือง',W/2,14);
+  ctx.fillText('−b น้ำเงิน',W/2,H-8);
+  // marker
+  const mx=(selA+128)/255*W, my=(127-selB)/255*H;
+  ctx.beginPath(); ctx.arc(mx,my,8,0,7);
+  ctx.lineWidth=3; ctx.strokeStyle='#fff'; ctx.stroke();
+}
+[lL,lA,lB2].forEach(el=>el.addEventListener('input',drawLAB));
+document.getElementById('cvLab').addEventListener('pointerdown',e=>{
+  const cv=e.target, rect=cv.getBoundingClientRect();
+  const x=(e.clientX-rect.left)*cv.width/rect.width;
+  const y=(e.clientY-rect.top)*cv.height/rect.height;
+  lA.value=Math.round(-128+x/cv.width*255);
+  lB2.value=Math.round(127-y/cv.height*255);
+  drawLAB();
+});
+
+/* ---------- Converter tab ---------- */
+const convPick=document.getElementById('convPick');
+function drawConv(){
+  const hx=convPick.value;
+  const r=parseInt(hx.slice(1,3),16), g=parseInt(hx.slice(3,5),16), b=parseInt(hx.slice(5,7),16);
+  document.getElementById('convSwatch').style.background=hx;
+  document.getElementById('cvR').textContent=`R:${r}  G:${g}  B:${b}`;
+  document.getElementById('cvHex').textContent=hx.toUpperCase();
+  const [c,m,y,k]=rgb2cmyk(r,g,b).map(v=>Math.round(v*100));
+  document.getElementById('cvC').textContent=`C:${c}%  M:${m}%  Y:${y}%  K:${k}%`;
+  const [h,s,v]=rgb2hsv(r,g,b);
+  document.getElementById('cvH').textContent=`H:${Math.round(h)}°  S:${Math.round(s*100)}%  B:${Math.round(v*100)}%`;
+  const [L,A,B]=rgb2lab(r,g,b);
+  document.getElementById('cvL').textContent=`L:${Math.round(L)}  a:${Math.round(A)}  b:${Math.round(B)}`;
+}
+convPick.addEventListener('input',drawConv);
+function randomConv(){
+  convPick.value=rgbHex(Math.floor(Math.random()*256),Math.floor(Math.random()*256),Math.floor(Math.random()*256)).toLowerCase();
+  drawConv();
+}
+
+/* ---------- Bit depth tab ---------- */
+let bitState={bits:24, dither:false};
+const bitSrc=document.createElement('canvas');
+bitSrc.width=840; bitSrc.height=240;
+(function makeSource(){
+  const ctx=bitSrc.getContext('2d');
+  // colorful sky-like gradient + hue band
+  const g1=ctx.createLinearGradient(0,0,0,160);
+  g1.addColorStop(0,'#1a3a8f'); g1.addColorStop(.5,'#e8734d'); g1.addColorStop(1,'#f7d154');
+  ctx.fillStyle=g1; ctx.fillRect(0,0,840,160);
+  // sun
+  const g2=ctx.createRadialGradient(620,110,5,620,110,70);
+  g2.addColorStop(0,'#fff6d5'); g2.addColorStop(1,'rgba(255,246,213,0)');
+  ctx.fillStyle=g2; ctx.beginPath(); ctx.arc(620,110,70,0,7); ctx.fill();
+  // hue strip at bottom
+  for(let x=0;x<840;x++){
+    const [r,g,b]=hsv2rgb(x/840*360,1,1);
+    ctx.fillStyle=`rgb(${r},${g},${b})`;
+    ctx.fillRect(x,165,1,40);
+  }
+  // gray ramp
+  for(let x=0;x<840;x++){
+    const v=Math.round(x/839*255);
+    ctx.fillStyle=`rgb(${v},${v},${v})`;
+    ctx.fillRect(x,210,1,30);
+  }
+})();
+function bitsPerChannel(total){
+  if(total>=24)return [8,8,8];
+  if(total===16)return [5,6,5];
+  if(total===8)return [3,3,2];
+  if(total===3)return [1,1,1];
+  return null; // 1-bit handled separately
+}
+function drawBit(){
+  const cv=document.getElementById('cvBit'), ctx=cv.getContext('2d');
+  const W=cv.width,H=cv.height;
+  const src=bitSrc.getContext('2d').getImageData(0,0,W,H);
+  const d=src.data;
+  const {bits,dither}=bitState;
+  let info;
+  if(bits>=24){
+    info='24 bit: 8 บิต/ช่องสี — ภาพต้นฉบับ ไล่เฉดเนียนสนิท';
+  }else if(bits===1){
+    // grayscale threshold / dither
+    for(let py=0;py<H;py++)for(let px=0;px<W;px++){
+      const i=(py*W+px)*4;
+      const gray=0.299*d[i]+0.587*d[i+1]+0.114*d[i+2];
+      d[i]=d[i+1]=d[i+2]=gray;
+    }
+    quantizeChannels(d,W,H,[1,1,1],dither,true);
+    info='1 bit: 2 สี (ขาว/ดำ) — แบบเดียวกับงานพิมพ์หนังสือพิมพ์'+(dither?' · dithering ใช้จุดขาวดำสลับกันหลอกตาให้เห็นเป็นสีเทา':'');
+  }else{
+    const bpc=bitsPerChannel(bits);
+    quantizeChannels(d,W,H,bpc,dither,false);
+    const total=Math.pow(2,bits).toLocaleString();
+    info=`${bits} bit: แสดงได้ ${total} สี — ${dither?'dithering กระจายจุดสีให้กลมกลืน แถบสีลดลง':'สังเกตแถบสี (banding) ที่เกิดจากจำนวนสีไม่พอ'}`;
+  }
+  ctx.putImageData(src,0,0);
+  document.getElementById('bitInfo').textContent=info;
+}
+function quantizeChannels(d,W,H,bpc,dither,isGray){
+  const levels=bpc.map(b=>Math.pow(2,b));
+  const q=(v,L)=>Math.round(Math.round(v/255*(L-1))/(L-1)*255);
+  if(!dither){
+    for(let i=0;i<d.length;i+=4){
+      d[i]=q(d[i],levels[0]); d[i+1]=q(d[i+1],levels[1]); d[i+2]=q(d[i+2],levels[2]);
+    }
+    return;
+  }
+  // Floyd–Steinberg error diffusion (per channel, on float copy)
+  const buf=new Float32Array(W*H*3);
+  for(let p=0,i=0;p<W*H;p++,i+=4){buf[p*3]=d[i];buf[p*3+1]=d[i+1];buf[p*3+2]=d[i+2];}
+  for(let y=0;y<H;y++){
+    for(let x=0;x<W;x++){
+      const p=(y*W+x)*3;
+      for(let c=0;c<3;c++){
+        const old=buf[p+c];
+        const nw=q(clamp(old,0,255),levels[c]);
+        buf[p+c]=nw;
+        const err=old-nw;
+        if(x+1<W) buf[p+3+c]+=err*7/16;
+        if(y+1<H){
+          if(x>0) buf[p+(W-1)*3+c]+=err*3/16;
+          buf[p+W*3+c]+=err*5/16;
+          if(x+1<W) buf[p+(W+1)*3+c]+=err*1/16;
+        }
+      }
+    }
+  }
+  for(let p=0,i=0;p<W*H;p++,i+=4){
+    d[i]=clamp(Math.round(buf[p*3]),0,255);
+    d[i+1]=clamp(Math.round(buf[p*3+1]),0,255);
+    d[i+2]=clamp(Math.round(buf[p*3+2]),0,255);
+  }
+}
+document.getElementById('bitChips').addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b)return;
+  document.querySelectorAll('#bitChips button').forEach(x=>x.classList.toggle('active',x===b));
+  bitState.bits=+b.dataset.bits; drawBit();
+});
+document.getElementById('ditherChk').addEventListener('change',e=>{
+  bitState.dither=e.target.checked; drawBit();
+});
+
+/* ---------- Scheme tab ---------- */
+const scHue=document.getElementById('scHue');
+let scheme='mono';
+const schemeInfo={
+  mono:{name:'โทนสีเดียว (Monochromatic)', offs:[0], desc:'ใช้เนื้อสีเดียว แต่สร้างความแตกต่างด้วยน้ำหนักสี — เติมดำให้เข้มขึ้น หรือเติมขาวให้อ่อนลง ให้ความรู้สึกเรียบร้อย เป็นระเบียบ'},
+  analogous:{name:'สีข้างเคียง (Analogous)', offs:[-30,0,30], desc:'ใช้สีที่อยู่ติดกันบนวงล้อสี 2–3 สี ให้ความรู้สึกกลมกลืน นุ่มนวล เป็นธรรมชาติ'},
+  dyads:{name:'คู่ตรงข้าม (Dyads / Complementary)', offs:[0,180], desc:'ใช้สีที่อยู่ตรงข้ามกันบนวงล้อสี เพื่อเน้นหรือสร้างความสะดุดตาเฉพาะจุด ควรใช้สีหนึ่งเป็นหลักและอีกสีเป็นตัวเน้น'},
+  triads:{name:'สามเหลี่ยม (Triads)', offs:[0,120,240], desc:'ใช้ 3 สีห่างกัน 120° เหมาะกับงานที่ต้องการสีสัน นิยมใช้ในงานออกแบบมาตรฐานทั่วไป'},
+  tetrads:{name:'สี่เหลี่ยม (Tetrads)', offs:[0,90,180,270], desc:'ใช้ 4 สีที่สมดุลกัน มีสีสันมากขึ้น แต่ถ้าจัดน้ำหนักสีไม่สมดุลจะสูญเสียความสวยงามได้'},
+};
+document.getElementById('schemeChips').addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b)return;
+  document.querySelectorAll('#schemeChips button').forEach(x=>x.classList.toggle('active',x===b));
+  scheme=b.dataset.s; drawScheme();
+});
+scHue.addEventListener('input',drawScheme);
+function drawScheme(){
+  const h=+scHue.value;
+  document.getElementById('scHueV').textContent=h+'°';
+  const info=schemeInfo[scheme];
+  document.getElementById('schemeDesc').innerHTML='<b>'+info.name+'</b> — '+info.desc;
+  // wheel
+  const cv=document.getElementById('cvWheel'), ctx=cv.getContext('2d');
+  const cx=cv.width/2, cy=cv.height/2, R1=80, R2=135;
+  ctx.clearRect(0,0,cv.width,cv.height);
+  for(let a=0;a<360;a++){
+    const [r,g,b]=hsv2rgb(a,1,1);
+    ctx.strokeStyle=`rgb(${r},${g},${b})`;
+    ctx.lineWidth=R2-R1;
+    ctx.beginPath();
+    ctx.arc(cx,cy,(R1+R2)/2,(a-90)*Math.PI/180,(a-88.6)*Math.PI/180);
+    ctx.stroke();
+  }
+  // markers + connection lines
+  const pts=info.offs.map(o=>{
+    const ang=(((h+o)%360)+360)%360;
+    const rad=(ang-90)*Math.PI/180;
+    return {ang, x:cx+Math.cos(rad)*(R1+R2)/2, y:cy+Math.sin(rad)*(R1+R2)/2};
+  });
+  if(pts.length>1){
+    ctx.beginPath();
+    pts.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));
+    if(pts.length>2)ctx.closePath();
+    ctx.strokeStyle='rgba(255,255,255,.8)'; ctx.lineWidth=2; ctx.stroke();
+  }
+  pts.forEach((p,i)=>{
+    ctx.beginPath(); ctx.arc(p.x,p.y,i===0?13:10,0,7);
+    ctx.fillStyle='#fff'; ctx.fill();
+    const [r,g,b]=hsv2rgb(p.ang,1,1);
+    ctx.beginPath(); ctx.arc(p.x,p.y,i===0?9:6,0,7);
+    ctx.fillStyle=`rgb(${r},${g},${b})`; ctx.fill();
+  });
+  // palette colors
+  let cols;
+  if(scheme==='mono'){
+    cols=[[h,85,35],[h,85,60],[h,85,85],[h,45,95],[h,15,98]];
+  }else{
+    cols=info.offs.map(o=>[(((h+o)%360)+360)%360,80,90]);
+    while(cols.length<5){ // pad with tints of base for nicer palette
+      cols.push([h,30+cols.length*8,95]);
+    }
+    cols=cols.slice(0,5);
+  }
+  const pal=document.getElementById('palette');
+  pal.innerHTML='';
+  const hexes=cols.map(([hh,ss,bb])=>{
+    const [r,g,b]=hsv2rgb(hh,ss/100,bb/100);
+    return rgbHex(r,g,b);
+  });
+  hexes.forEach(hx=>{
+    const div=document.createElement('div');
+    div.style.background=hx; div.textContent=hx;
+    pal.appendChild(div);
+  });
+  // mockup
+  const base=hexes[0], accentIdx=scheme==='mono'?2:1;
+  const light=hexes[hexes.length-1];
+  document.getElementById('mkHead').style.background=base;
+  document.getElementById('mkHead').style.color='#fff';
+  document.getElementById('mkBody').style.background=light;
+  document.getElementById('mkBody').style.color='#222';
+  const btn=document.getElementById('mkBtn');
+  btn.style.background=hexes[accentIdx]; btn.style.color='#fff';
+  // warm/cool note
+  const warm=(h<70||h>=330);
+  document.getElementById('toneNote').innerHTML = 'สีหลัก H='+h+'° จัดอยู่ในกลุ่ม '+
+    (warm ? '<b>สีโทนร้อน (Warm)</b> — ให้ความรู้สึกกระตือรือร้น สดใส อบอุ่น มีชีวิตชีวา'
+     : (h<200 ? (h<160 ? '<b>สีโทนเย็น (Cool)</b> — ให้ความรู้สึกสงบ ผ่อนคลาย เป็นธรรมชาติ' : '<b>สีโทนเย็น (Cool)</b> — ให้ความรู้สึกสงบเย็น นิ่ง ดูสบาย')
+        : '<b>สีโทนเย็น (Cool)</b> — ให้ความรู้สึกสงบ นิ่ง น่าเชื่อถือ'));
+}
+
+/* ---------- Game tab ---------- */
+const gR=document.getElementById('gR'), gG=document.getElementById('gG'), gB=document.getElementById('gB');
+let target=[0,0,0], attempts=0;
+function newGame(){
+  target=[Math.floor(Math.random()*256),Math.floor(Math.random()*256),Math.floor(Math.random()*256)];
+  attempts=0;
+  document.getElementById('gTarget').style.background=`rgb(${target.join(',')})`;
+  document.getElementById('gScore').style.display='none';
+  document.getElementById('gHistory').textContent='';
+  gR.value=128; gG.value=128; gB.value=128;
+  drawGame();
+}
+function drawGame(){
+  const r=+gR.value,g=+gG.value,b=+gB.value;
+  document.getElementById('gRv').textContent=r;
+  document.getElementById('gGv').textContent=g;
+  document.getElementById('gBv').textContent=b;
+  document.getElementById('gYours').style.background=`rgb(${r},${g},${b})`;
+}
+function checkGame(){
+  attempts++;
+  const r=+gR.value,g=+gG.value,b=+gB.value;
+  const dist=Math.sqrt((r-target[0])**2+(g-target[1])**2+(b-target[2])**2);
+  const score=Math.max(0,Math.round(100-dist/441.67*100));
+  const box=document.getElementById('gScore');
+  box.style.display='block';
+  let msg, col;
+  if(score>=95){msg='🏆 ยอดเยี่ยม!'; col='#4caf50';}
+  else if(score>=85){msg='😊 ดีมาก'; col='#8bc34a';}
+  else if(score>=70){msg='🙂 พอใช้ ลองปรับต่อ'; col='#ff9800';}
+  else {msg='🤔 ยังห่างอยู่ ลองดูคำใบ้'; col='#f44336';}
+  box.style.color=col;
+  box.textContent=`${score}% — ${msg}`;
+  const hist=document.getElementById('gHistory');
+  hist.innerHTML=`ครั้งที่ ${attempts} · สีของคุณ rgb(${r},${g},${b})` +
+    (score>=95 ? `<br>เฉลย: สีเป้าหมายคือ rgb(${target.join(',')}) — ${rgbHex(...target)}` : '');
+}
+[gR,gG,gB].forEach(el=>el.addEventListener('input',drawGame));
+
+/* ---------- init ---------- */
+drawRGB(); drawCMYK(); drawHSB(); drawLAB(); drawConv(); drawBit(); drawScheme(); newGame();
+</script>
+</body>
+</html>
